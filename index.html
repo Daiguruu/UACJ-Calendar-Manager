@@ -1,15 +1,164 @@
-<!DOCTYPE HTML>
+<!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Administrador de Horarios de la UACJ</title>
-    <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="Consulta los mapas curriculares de las 62 licenciaturas de la UACJ: materias por nivel, áreas del conocimiento y oferta de horarios.">
+  <meta name="theme-color" content="#FFFFFF">
+  <title>Mapas curriculares · UACJ</title>
+
+  <link rel="icon" href="assets/marca/escudo-64.png" sizes="64x64" type="image/png">
+  <link rel="apple-touch-icon" href="assets/marca/escudo-180.png">
+
+  <link rel="preload" href="assets/fuentes/public-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fuentes/source-serif-4.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+
+  <script>
+    (() => {
+      const guardado = localStorage.getItem("uacj-tema");
+      const oscuro = matchMedia("(prefers-color-scheme: dark)").matches;
+      const tema = guardado === "claro" || guardado === "oscuro"
+        ? guardado
+        : (oscuro ? "oscuro" : "claro");
+      document.documentElement.dataset.tema = tema;
+    })();
+  </script>
 </head>
 <body>
-    <div class="wrap">
-        <h1>Administrador de Horarios de la UACJ</h1>
-        
+  <a class="saltar" href="#vista" data-saltar>Saltar al contenido</a>
+
+  <header class="cabecera">
+    <div class="contenedor cabecera__interior">
+      <a class="marca" href="#/" aria-label="UACJ, mapas curriculares, ir al inicio">
+        <span class="marca__placa">
+          <img class="marca__escudo" src="assets/marca/escudo.webp" alt="" width="36" height="36">
+          <img class="marca__logo" src="assets/marca/uacj.webp" alt="UACJ" width="77" height="30">
+        </span>
+        <span class="marca__texto">Mapas curriculares</span>
+      </a>
+
+      <nav class="navegacion" aria-label="Navegación principal">
+        <a href="#/" data-ruta="/">Inicio</a>
+        <a href="#/mapas" data-ruta="/mapas">Programas</a>
+        <a href="#/horario" data-ruta="/horario" hidden>Horario</a>
+      </nav>
+
+      <button class="tema" type="button" data-tema aria-label="Cambiar a tema oscuro" aria-pressed="false">
+        <svg class="tema__icono tema__sol" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41"></path>
+        </svg>
+        <svg class="tema__icono tema__luna" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+        </svg>
+      </button>
     </div>
+  </header>
+
+  <main id="vista" class="vista" tabindex="-1">
+    <div class="contenedor cargando" data-cargando>
+      <noscript>
+        <p>Este sitio necesita JavaScript para mostrar el catálogo de programas. La información oficial está en <a href="https://www.uacj.mx">uacj.mx</a>.</p>
+      </noscript>
+
+      <div class="aviso" id="aviso-archivo" role="alert" hidden>
+        <strong>Este sitio necesita un servidor local.</strong>
+        <p>
+          Abriste <code>index.html</code> directamente y el navegador bloquea la carga del catálogo.
+          Desde la carpeta del proyecto ejecuta <code>npx serve .</code> y abre la dirección que
+          muestra la terminal, por ejemplo <code>http://localhost:3000</code>.
+        </p>
+      </div>
+
+      <div class="esqueleto" aria-hidden="true">
+        <div class="esqueleto__portada">
+          <div class="esqueleto__texto">
+            <span class="esqueleto__bloque esqueleto__bloque--etiqueta"></span>
+            <span class="esqueleto__bloque esqueleto__bloque--titulo"></span>
+            <span class="esqueleto__bloque esqueleto__bloque--titulo esqueleto__bloque--corto"></span>
+            <span class="esqueleto__bloque esqueleto__bloque--parrafo"></span>
+            <span class="esqueleto__bloque esqueleto__bloque--parrafo esqueleto__bloque--parrafo-corto"></span>
+            <span class="esqueleto__bloque esqueleto__bloque--boton"></span>
+          </div>
+          <div class="esqueleto__panel"></div>
+        </div>
+
+        <div class="esqueleto__directorio">
+          <span class="esqueleto__bloque esqueleto__bloque--seccion"></span>
+          <span class="esqueleto__bloque esqueleto__bloque--linea"></span>
+          <span class="esqueleto__bloque esqueleto__bloque--buscador"></span>
+          <div class="rejilla">
+            <div class="esqueleto__tarjeta">
+              <span class="esqueleto__bloque esqueleto__bloque--badge"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--nombre"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--nombre esqueleto__bloque--nombre-corto"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--pie"></span>
+            </div>
+            <div class="esqueleto__tarjeta">
+              <span class="esqueleto__bloque esqueleto__bloque--badge"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--nombre"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--nombre esqueleto__bloque--nombre-corto"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--pie"></span>
+            </div>
+            <div class="esqueleto__tarjeta">
+              <span class="esqueleto__bloque esqueleto__bloque--badge"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--nombre"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--nombre esqueleto__bloque--nombre-corto"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--pie"></span>
+            </div>
+            <div class="esqueleto__tarjeta">
+              <span class="esqueleto__bloque esqueleto__bloque--badge"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--nombre"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--nombre esqueleto__bloque--nombre-corto"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--pie"></span>
+            </div>
+            <div class="esqueleto__tarjeta">
+              <span class="esqueleto__bloque esqueleto__bloque--badge"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--nombre"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--nombre esqueleto__bloque--nombre-corto"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--pie"></span>
+            </div>
+            <div class="esqueleto__tarjeta">
+              <span class="esqueleto__bloque esqueleto__bloque--badge"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--nombre"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--nombre esqueleto__bloque--nombre-corto"></span>
+              <span class="esqueleto__bloque esqueleto__bloque--pie"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="sr-only" role="status">Cargando el catálogo…</p>
+    </div>
+  </main>
+
+  <footer class="pie">
+    <div class="contenedor pie__interior">
+      <div>
+        <p class="pie__marca">
+          <img src="assets/marca/uacj-blanco.webp" alt="UACJ" width="112" height="44">
+        </p>
+        <p class="pie__razon">Universidad Autónoma de Ciudad Juárez</p>
+        <p class="pie__nota">
+          Consulta independiente de la oferta académica. La información oficial está en
+          <a href="https://www.uacj.mx" rel="noopener noreferrer">uacj.mx</a>.
+        </p>
+      </div>
+      <nav class="pie__enlaces" aria-label="Enlaces del pie">
+        <a href="#/">Inicio</a>
+        <a href="#/mapas">Programas</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script>
+    if (location.protocol === "file:") {
+      document.getElementById("aviso-archivo").hidden = false;
+      document.querySelector("[data-cargando] .esqueleto").hidden = true;
+      document.querySelector("[data-cargando] .sr-only").hidden = true;
+    }
+  </script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

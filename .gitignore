@@ -1,6 +1,34 @@
+# Página publicada: index.html, style.css, app.js, config.json,
+# assets/ y datos/catalogo.json + datos/oferta.json.
+
+# Fuentes y herramientas de desarrollo
+/src/
+/script.js
+/actualizar-datos.mjs
+/unir-datos.mjs
+/extraer_horarios.py
+/pruebas.mjs
+/pruebas_horarios.py
+/datos/horarios.json
+/datos/horarios.csv
+/datos/sin-emparejar.csv
+
+# Proyecto ajeno y app anterior
+Mapas Curriculares Interactivos — IIT.html
+Mapas Curriculares Interactivos — IIT_files/
+/GeneradorDeHorariosV2.html
+Mapa curricular .html
+script.js
+
+# Documentación y herramientas locales
 .agents/
-Opencode.bat
 AGENTS.md
+PLAN.md
 skills-lock.json
+Opencode.bat
+
+# Sistema
 .DS_Store
 Thumbs.db
+__pycache__/
+*.pyc
