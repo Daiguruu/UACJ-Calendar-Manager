@@ -1,4 +1,4 @@
-// Shell de la aplicación: rutas hash, tema, directorio y navegación.
+// Shell de la aplicación: rutas hash, tema, directorio y vista de mapa curricular.
 const CLAVE_TEMA = "uacj-tema";
 const vista = document.querySelector("#vista");
 const botonTema = document.querySelector("button[data-tema]");
@@ -6,15 +6,38 @@ const enlacesRuta = [...document.querySelectorAll("[data-ruta]")];
 const enlaceSaltar = document.querySelector("[data-saltar]");
 const metaTema = document.querySelector('meta[name="theme-color"]');
 
+const ROM = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+const FAM = {
+  mat: ["Matemáticas", "#dc2626", "calculate"],
+  fis: ["Física", "#2563eb", "bolt"],
+  qui: ["Química", "#ca8a04", "science"],
+  comp: ["Computación", "#7c3aed", "code"],
+  eco: ["Económico-administrativas", "#16a34a", "payments"],
+  hum: ["Competencias", "#0d9488", "groups"],
+  ing: ["Inglés", "#ea580c", "translate"],
+  prac: ["Práctica y titulación", "#475569", "work"],
+  soc: ["Sociales y derecho", "#b45309", "gavel"],
+  sal: ["Salud", "#e11d48", "health_and_safety"],
+  dis: ["Diseño y arte", "#db2777", "palette"],
+  gen: ["Otras", "#64748b", "menu_book"],
+};
+const semNom = (s) => (s >= 13 ? "Opt." : ROM[s] || s);
+
 let config = {};
 let catalogo = null;
 let errorCatalogo = false;
 let consulta = "";
 let areaActiva = "Todas";
-let programaMapa = null;
-let consultaMapa = "";
-let tipoMapa = "todas";
-let rutaMapaActual = "";
+
+// Estado de la vista del mapa curricular
+let D = [];
+let TOT = 0;
+let KEY = "";
+let LV = [];
+let by = {};
+let cons = {};
+let S = { st: {}, g: {}, cnt: true, f: "all", q: "", pin: null, hv: null, fam: null };
+let mapaEnVista = false;
 
 function escaparHtml(texto) {
   return String(texto).replace(/[&<>"']/g, (caracter) => ({
@@ -23,7 +46,7 @@ function escaparHtml(texto) {
     ">": "&gt;",
     '"': "&quot;",
     "'": "&#39;",
-  })[caracter]);
+  }[caracter]));
 }
 
 function normalizar(texto) {
@@ -45,22 +68,6 @@ function textoMaterias(cantidad) {
 
 function textoNiveles(cantidad) {
   return `${cantidad} ${cantidad === 1 ? "nivel" : "niveles"}`;
-}
-
-function tiposDelPrograma(programa) {
-  return new Set(programa.niveles.flatMap((nivel) => nivel.materias.map((materia) => materia.tipo)));
-}
-
-function materiasFiltradasDeNivel(nivel) {
-  const busqueda = normalizar(consultaMapa);
-  return nivel.materias.filter((materia) => {
-    if (tipoMapa !== "todas" && materia.tipo !== tipoMapa) return false;
-    return !busqueda || normalizar(materia.nombre).includes(busqueda);
-  });
-}
-
-function materiasFiltradas(programa) {
-  return programa.niveles.flatMap(materiasFiltradasDeNivel);
 }
 
 function programaDeRuta(ruta) {
@@ -222,9 +229,8 @@ function vistaInicio() {
           <p class="portada__razon">Universidad Autónoma de Ciudad Juárez</p>
           <h1>Mapas curriculares de las licenciaturas</h1>
           <p class="entrada">
-            Cada programa se organiza en cuatro niveles: Principiante, Intermedio,
-            Avanzado y Optativas. Consulta sus materias y, cuando esté habilitada,
-            la oferta de horarios del semestre.
+            Cada programa se organiza en niveles y materias. Consulta tus créditos,
+            prerrequisitos, calificaciones y avance desde la retícula del mapa.
           </p>
           <div class="acciones">
             <a class="boton" href="#/mapas">Explorar los programas</a>
@@ -257,7 +263,7 @@ function vistaProgramas() {
         <header class="pagina__cabecera">
           <h1>Programas</h1>
           <p class="entrada">
-            Las licenciaturas de la UACJ, con sus materias por nivel.
+            Las licenciaturas de la UACJ, con su mapa curricular interactivo.
             Busca por nombre, área o instituto, o filtra por área del conocimiento.
           </p>
         </header>
@@ -267,107 +273,321 @@ function vistaProgramas() {
   `;
 }
 
-function materiaBoton(materia) {
-  return `
-    <button class="materia" type="button" data-materia="${escaparHtml(materia.id)}" aria-haspopup="dialog" aria-label="Ver detalle de ${escaparHtml(materia.nombre)}">
-      <span class="materia__nombre">${escaparHtml(materia.nombre)}</span>
-      <span class="materia__flecha" aria-hidden="true">›</span>
-    </button>
-  `;
+// --- Lógica de la vista del mapa curricular ---
+function fam(c) {
+  const m = by[c];
+  if (m?.fam && FAM[m.fam]) return m.fam;
+  const t = normalizar(m?.n || "");
+  const es = (re) => re.test(t);
+  if (es(/\bingles\b|idioma/)) return "ing";
+  if (es(/competencias|desarrollo humano|ciudadania/)) return "hum";
+  if (es(/servicio social|practicas|titulacion|residencia|estancia/)) return "prac";
+  if (es(/calculo|algebra|probabilidad|estadistic|ecuaciones|analisis numerico|matematic|geometria|trigonometr|sistemas lineales|electromagnetic/)) return "mat";
+  if (es(/fisica|mecanica|termodinamica/)) return "fis";
+  if (es(/quimica/)) return "qui";
+  if (es(/program|computa|sistemas|software|redes|datos|algoritm|informatica|digital|cibern|electronic|circuitos|tecnolog/)) return "comp";
+  if (es(/contabilidad|costos|econom|empresarial|finanzas|administra|mercadotecnia|negocios/)) return "eco";
+  if (es(/derecho|legal|juridic|sociolog|politic|historia|filosof|psicolog|antropolog|comunicacion/)) return "soc";
+  if (es(/anatomia|fisiologia|salud|clinic|medic|enfermeria|nutricion|farmaco|patologia|odontolog|biolog/)) return "sal";
+  if (es(/diseno|arte|arquitect|dibujo|taller|expresion/)) return "dis";
+  return "gen";
 }
 
-function columnaNivel(nivel, indice) {
-  const filtradas = materiasFiltradasDeNivel(nivel);
-  const total = nivel.materias.length;
-  const filtroActivo = consultaMapa.trim() !== "" || tipoMapa !== "todas";
-  const cuenta = filtroActivo ? `${filtradas.length} de ${total}` : String(total);
+function prepararDatosMapa(programa) {
+  KEY = `mapa_uacj_${programa.id}_v1`;
+  D = [];
+  LV = [];
+
+  const niveles = programa.niveles || [];
+  const items = [];
+  niveles.forEach((nivel, idx) => {
+    const esOpt = /optativ/i.test(nivel.nombre || "");
+    (nivel.materias || []).forEach((m, j) => {
+      const clave = String(m.clave || m.codigo || `${String(programa.id).slice(0, 3).toUpperCase()}-${idx + 1}${String(j + 1).padStart(2, "0")}`);
+      items.push({
+        clave,
+        nombre: String(m.nombre || clave),
+        cr: Number(m.creditos ?? m.cr ?? 8) || 8,
+        sem: Number(m.semestre ?? m.sem ?? 0) || 0,
+        req: (Array.isArray(m.prerrequisitos) ? m.prerrequisitos : Array.isArray(m.req) ? m.req : []).map(String),
+        min: Number(m.minCreditos ?? m.min ?? 0) || 0,
+        fam: m.familia || null,
+        idx,
+        opt: esOpt || m.tipo === "optativa",
+      });
+    });
+  });
+
+  // Semestres: se respetan los del catálogo; si faltan, se reparten DENTRO de cada nivel
+  // (3 semestres por nivel) para que cada materia quede en la sección de su propio nivel.
+  const regulares = items.filter((i) => !i.opt);
+  const conSem = regulares.length > 0 && regulares.every((i) => i.sem > 0);
+  const nivelesReg = [...new Set(regulares.map((i) => i.idx))];
+  nivelesReg.forEach((nv, p) => {
+    const lista = regulares.filter((i) => i.idx === nv);
+    lista.forEach((it, j) => {
+      if (!conSem) it.sem = Math.min(12, p * 3 + 1 + Math.min(2, Math.floor((j * 3) / lista.length)));
+    });
+  });
+  items.forEach((it) => {
+    it.sem = it.opt ? 13 : Math.min(12, Math.max(1, it.sem));
+    const fila = [it.clave, it.nombre, it.cr, it.sem, it.req, it.min];
+    fila.fam = it.fam;
+    D.push(fila);
+  });
+
+  niveles.forEach((nivel, idx) => {
+    const sems = items.filter((i) => i.idx === idx).map((i) => i.sem);
+    if (sems.length) LV.push([nivel.nombre || `Nivel ${idx + 1}`, Math.min(...sems), Math.max(...sems)]);
+  });
+
+  TOT = Number(programa.creditosTotales ?? programa.totalCreditos)
+    || D.filter((d) => d[3] < 13).reduce((a, d) => a + d[2], 0)
+    || 1;
+
+  by = Object.fromEntries(D.map((d) => [d[0], { c: d[0], n: d[1], cr: d[2], s: d[3], req: d[4], min: d[5], fam: d.fam }]));
+  cons = {};
+  D.forEach((d) => d[4].forEach((r) => {
+    cons[r] = cons[r] || [];
+    cons[r].push(d[0]);
+  }));
+
+  S = { st: {}, g: {}, cnt: true, f: "all", q: "", pin: null, hv: null, fam: null };
+  try {
+    const x = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (x) S = Object.assign(S, { st: x.st || {}, g: x.g || {}, cnt: x.cnt !== false });
+  } catch {
+    // Ignorar errores de storage
+  }
+}
+
+function saveMapa() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ st: S.st, g: S.g, cnt: S.cnt }));
+  } catch {
+    // Ignorar errores de storage
+  }
+}
+
+const stt = (c) => S.st[c] || "pending";
+const earned = () => D.reduce((a, d) => a + (stt(d[0]) === "approved" ? d[2] : 0), 0);
+
+function statusMat(c) {
+  const s = stt(c);
+  if (s !== "pending") return s;
+  const m = by[c];
+  if (!m) return "available";
+  const e = earned() + (S.cnt ? D.reduce((a, d) => a + (stt(d[0]) === "enrolled" ? d[2] : 0), 0) : 0);
+  return m.req.every((r) => stt(r) === "approved" || (S.cnt && stt(r) === "enrolled")) && e >= m.min
+    ? "available"
+    : "blocked";
+}
+
+function whyMat(c) {
+  const m = by[c];
+  if (!m) return "";
+  const f = m.req.filter((r) => stt(r) !== "approved" && !(S.cnt && stt(r) === "enrolled"));
+  const t = [];
+  if (f.length) t.push(`Falta: ${f.join(", ")}`);
+  if (earned() < m.min) t.push(`Mín. ${m.min} cr.`);
+  return t.length ? t.join(" · ") : (m.req.length ? `Req: ${m.req.join(", ")}` : "Sin prerrequisitos");
+}
+
+function cardMapa(c) {
+  const m = by[c];
+  const g = S.g[c];
+  const t = stt(c);
+  const fKey = fam(c);
+  const fColor = FAM[fKey][1];
+  const fIcon = FAM[fKey][2];
+  const o = (v, l) => `<option value="${v}"${t === v ? " selected" : ""}>${l}</option>`;
+
   return `
-    <section class="nivel" aria-labelledby="nivel-${escaparHtml(nivel.id)}">
-      <header class="nivel__cabecera">
-        <p class="nivel__indice">Nivel ${String(indice + 1).padStart(2, "0")}</p>
-        <h2 id="nivel-${escaparHtml(nivel.id)}">${escaparHtml(nivel.nombre)}</h2>
-        <p class="nivel__cuenta">${cuenta} ${total === 1 ? "materia" : "materias"}</p>
-      </header>
-      <div class="nivel__materias">
-        ${filtradas.length ? filtradas.map(materiaBoton).join("") : '<p class="nivel__vacio">Sin coincidencias.</p>'}
+    <article class="c ${statusMat(c)}" id="k${escaparHtml(c)}" data-c="${escaparHtml(c)}" style="--fc:${fColor}">
+      <div class="face">
+        <div class="t">
+          <span class="tc"><span class="ic">${fIcon}</span>${escaparHtml(c)}</span>
+          <span class="pill">${m.cr} cr</span>
+        </div>
+        <h3>${escaparHtml(m.n)}</h3>
       </div>
-    </section>
+      <div class="more">
+        <div class="rq">${escaparHtml(whyMat(c))}</div>
+        <div class="row">
+          <select data-st="${escaparHtml(c)}">${o("pending", "Pendiente")}${o("enrolled", "Cursando")}${o("approved", "Aprobada")}</select>
+          <input type="number" step="0.1" min="0" max="10" placeholder="0 - 10" data-g="${escaparHtml(c)}" value="${g == null ? "" : Number(g).toFixed(1)}">
+        </div>
+      </div>
+    </article>
   `;
 }
 
-function columnasMapa(programa) {
-  return programa.niveles.map(columnaNivel).join("");
+function statsMapa() {
+  const ap = D.filter((d) => stt(d[0]) === "approved");
+  const en = D.filter((d) => stt(d[0]) === "enrolled");
+  const gr = ap.filter((d) => S.g[d[0]] != null);
+  const f = (v) => v.toFixed(2);
+
+  const kavg = vista.querySelector("#kavg");
+  const kw = vista.querySelector("#kw");
+  const kpct = vista.querySelector("#kpct");
+  const kcr = vista.querySelector("#kcr");
+  const kbar = vista.querySelector("#kbar");
+  const hbar = vista.querySelector("#hbar");
+  const kap = vista.querySelector("#kap");
+  const ken = vista.querySelector("#ken");
+  const kav = vista.querySelector("#kav");
+  if (!kavg) return;
+
+  kavg.textContent = gr.length ? f(gr.reduce((a, d) => a + S.g[d[0]], 0) / gr.length) : "—";
+  const w = gr.reduce((a, d) => a + d[2], 0);
+  kw.textContent = `Ponderado: ${w ? f(gr.reduce((a, d) => a + S.g[d[0]] * d[2], 0) / w) : "—"}`;
+
+  const e = earned();
+  const pe = en.reduce((a, d) => a + d[2], 0);
+  const p = Math.min(100, (e / TOT) * 100);
+  kpct.textContent = `${Math.round(p)}%`;
+  kcr.textContent = `${e} / ${TOT} cr.${pe ? ` (+${pe} cursando)` : ""}`;
+  kbar.style.width = `${p}%`;
+  hbar.style.width = `${p}%`;
+  kap.textContent = String(ap.length);
+  ken.textContent = String(en.length);
+  kav.textContent = String(D.filter((d) => statusMat(d[0]) === "available").length);
 }
 
-function estadoVacioMapa() {
-  const busqueda = consultaMapa.trim();
-  const mensaje = busqueda
-    ? `No encontramos materias que coincidan con “${escaparHtml(busqueda)}”.`
-    : "No hay materias de ese tipo en este programa.";
-  return `
-    <div class="vacio mapa__vacio">
-      <p class="vacio__titulo">Sin materias</p>
-      <p>${mensaje}</p>
-      <p>Prueba con otro nombre o quita el filtro.</p>
-      <button class="boton boton--fantasma" type="button" data-limpiar-mapa>Limpiar búsqueda y filtros</button>
-    </div>
-  `;
+function gradesMapa() {
+  const gpan = vista.querySelector("#gpan");
+  if (!gpan) return;
+  const L = D.filter((d) => stt(d[0]) === "approved");
+  gpan.innerHTML = `<h4>Materias aprobadas (${L.length})</h4>` + (
+    L.length
+      ? L.map((d) => `<label class="gi"><span>${escaparHtml(d[1])} <small>Sem. ${escaparHtml(semNom(d[3]))}</small></span><input type="number" step="0.1" min="0" max="10" placeholder="0 - 10" data-gp="${escaparHtml(d[0])}" value="${S.g[d[0]] == null ? "" : Number(S.g[d[0]]).toFixed(1)}"></label>`).join("")
+      : '<div class="gi">Aún no hay materias aprobadas.</div>'
+  );
 }
 
-function textoCuentaMapa(programa, cantidad) {
-  const total = totalMaterias(programa);
-  if (!consultaMapa.trim() && tipoMapa === "todas") {
-    return `${textoMaterias(total)} en ${textoNiveles(programa.niveles.length)}`;
+function filtMapa() {
+  const q = S.q.toLowerCase();
+  vista.querySelectorAll(".c").forEach((el) => {
+    const m = by[el.dataset.c];
+    const matchSt = el.className.match(/approved|enrolled|available|blocked/);
+    const s = matchSt ? matchSt[0] : "blocked";
+    el.style.display = ((S.f === "all" || S.f === s) && (!S.fam || fam(el.dataset.c) === S.fam) && (!q || (m.n + m.c).toLowerCase().includes(q)))
+      ? ""
+      : "none";
+  });
+  wiresMapa(S.hv || S.pin);
+}
+
+function wiresMapa(p) {
+  const sv = vista.querySelector("#wires");
+  const wrap = vista.querySelector("#wrap");
+  if (!sv || !wrap) return;
+  sv.innerHTML = "";
+  if (!p || !by[p]) return;
+
+  const W = wrap.getBoundingClientRect();
+  sv.setAttribute("width", String(W.width));
+  sv.setAttribute("height", String(W.height));
+
+  const R = (c) => {
+    const k = vista.querySelector(`[data-c="${CSS.escape(c)}"]`);
+    if (!k || k.style.display === "none") return null;
+    const r = k.firstElementChild.getBoundingClientRect();
+    return { l: r.left - W.left, r: r.right - W.left, y: r.top - W.top + r.height / 2 };
+  };
+
+  let h = "";
+  const seen = {};
+  const link = (a, b) => {
+    const A = R(a);
+    const B = R(b);
+    if (!A || !B) return;
+    const col = FAM[fam(a)][1];
+    const sx = A.r + 6;
+    const mx = B.l - 6;
+    const dy = Math.abs(B.y - A.y);
+    const L = Math.max(1, (mx - A.r) + dy + (B.l - mx));
+    const P = [[A.r, A.y], [mx, A.y], [mx, B.y], [B.l, B.y]].filter((q, i, z) => !i || q[0] !== z[i - 1][0] || q[1] !== z[i - 1][1]);
+    h += `<path class="w" stroke="${col}" style="stroke-dasharray:${L};stroke-dashoffset:${L}" d="M${P.map((q) => q.join(" ")).join("L")}"/>`;
+    [[sx, A.y, sx - A.r], [mx, A.y, mx - A.r], [mx, B.y, mx - A.r + dy]].forEach((n) => {
+      const k = `${n[0]}_${n[1]}${col}`;
+      if (seen[k]) return;
+      seen[k] = 1;
+      h += `<rect class="nd" fill="${col}" stroke="#fff" stroke-width="1.5" x="${n[0] - 4.5}" y="${n[1] - 4.5}" width="9" height="9" rx="2" style="animation-delay:${((n[2] / L) * 0.5).toFixed(2)}s"/>`;
+    });
+    h += `<path class="nd" fill="${col}" d="M${B.l} ${B.y}l-8 -5v10z" style="animation-delay:0.5s"/>`;
+  };
+
+  (by[p].req || []).forEach((r) => link(r, p));
+  (cons[p] || []).forEach((q) => link(p, q));
+  sv.innerHTML = h;
+}
+
+function viewMapa() {
+  const p = S.hv || S.pin;
+  const els = vista.querySelectorAll(".c");
+  els.forEach((el) => {
+    el.classList.remove("dim", "pre", "con", "me");
+    el.classList.toggle("pinned", el.dataset.c === S.pin);
+  });
+  if (p && by[p]) {
+    const pre = new Set(by[p].req || []);
+    const co = new Set(cons[p] || []);
+    els.forEach((el) => {
+      const c = el.dataset.c;
+      el.classList.add(c === p ? "me" : pre.has(c) ? "pre" : co.has(c) ? "con" : "dim");
+    });
   }
-  return `${cantidad} de ${textoMaterias(total)}`;
+  wiresMapa(p);
 }
 
-function actualizarMapa() {
-  if (!programaMapa) return;
-
-  const columnas = vista.querySelector("[data-mapa]");
-  const vacio = vista.querySelector("[data-mapa-vacio]");
-  const cuenta = vista.querySelector("[data-cuenta-mapa]");
-  if (!columnas || !vacio || !cuenta) return;
-
-  const filtradas = materiasFiltradas(programaMapa);
-  cuenta.textContent = textoCuentaMapa(programaMapa, filtradas.length);
-
-  if (filtradas.length) {
-    columnas.innerHTML = columnasMapa(programaMapa);
-    columnas.hidden = false;
-    vacio.hidden = true;
-    vacio.innerHTML = "";
-  } else {
-    columnas.innerHTML = "";
-    columnas.hidden = true;
-    vacio.hidden = false;
-    vacio.innerHTML = estadoVacioMapa();
-  }
-
-  for (const boton of vista.querySelectorAll("[data-tipo-materia]")) {
-    boton.setAttribute("aria-pressed", String(boton.dataset.tipoMateria === tipoMapa));
-  }
+function famsUI() {
+  const famsEl = vista.querySelector("#fams");
+  if (!famsEl) return;
+  famsEl.innerHTML = Object.entries(FAM)
+    .filter(([k]) => D.some((d) => fam(d[0]) === k))
+    .map(([k, v]) => `<button type="button" class="fam${S.fam === k ? " on" : ""}" data-fam="${k}" style="--fc:${v[1]}"><span class="ic">${v[2]}</span>${escaparHtml(v[0])}</button>`)
+    .join("");
 }
 
-function abrirDetalleMateria(id) {
-  if (!programaMapa) return;
-  const dialogo = vista.querySelector("[data-dialogo]");
-  const contenido = dialogo?.querySelector("[data-detalle-materia]");
-  const materia = programaMapa.niveles.flatMap((nivel) => nivel.materias).find((item) => item.id === id);
-  if (!dialogo || !contenido || !materia) return;
+function renderMapa() {
+  const lvEl = vista.querySelector("#lv");
+  if (!lvEl) return;
 
-  contenido.innerHTML = `
-    <p class="dialogo__contexto">${escaparHtml(programaMapa.nombre)}</p>
-    <h2 id="detalle-titulo">${escaparHtml(materia.nombre)}</h2>
-    <dl class="detalle">
-      <div><dt>Nivel</dt><dd>${escaparHtml(materia.nivel)}</dd></div>
-      <div><dt>Tipo</dt><dd>${materia.tipo === "optativa" ? "Optativa" : "Obligatoria"}</dd></div>
-      <div><dt>Área</dt><dd>${escaparHtml(programaMapa.area)}</dd></div>
-    </dl>
-    <p class="dialogo__nota">La fuente del catálogo no incluye créditos, clave ni prerrequisitos para esta materia.</p>
-  `;
-  dialogo.showModal();
+  lvEl.innerHTML = LV.map(([nm, a, b], idx) => {
+    const cr = D.filter((d) => d[3] >= a && d[3] <= b).reduce((x, d) => x + d[2], 0);
+    const sems = [];
+    for (let s = a; s <= b; s += 1) {
+      const L = D.filter((d) => d[3] === s);
+      if (!L.length) continue;
+      const semLabel = semNom(s);
+      sems.push(`
+        <div class="sem">
+          <div class="sh">
+            <div><b>${s >= 13 ? "Optativas" : `Semestre ${escaparHtml(semLabel)}`}</b><small>${L.length} materias · ${L.reduce((x, d) => x + d[2], 0)} cr.</small></div>
+            <button type="button" data-sem="${s}">${L.every((d) => stt(d[0]) === "approved") ? "✗ Quitar" : "✓ Listo"}</button>
+          </div>
+          <div class="sem-mats">
+            ${L.map((d) => cardMapa(d[0])).join("")}
+          </div>
+        </div>
+      `);
+    }
+    const lvlCls = `l${Math.min(3, (idx % 3) + 1)}`;
+    const rangoSem = a >= 13 ? "Libre elección" : a === b ? `Semestre ${ROM[a] || a}` : `Semestres ${ROM[a] || a} – ${ROM[b] || b}`;
+    return `
+      <section class="lvl ${lvlCls}">
+        <h2><span>${escaparHtml(nm)}</span><span>${escaparHtml(rangoSem)} · ${cr} Cr.</span></h2>
+        <div class="sems">${sems.join("")}</div>
+      </section>
+    `;
+  }).join("");
+
+  statsMapa();
+  gradesMapa();
+  filtMapa();
+  viewMapa();
 }
 
 function vistaMapa(programa) {
@@ -381,18 +601,8 @@ function vistaMapa(programa) {
     `;
   }
 
-  const total = totalMaterias(programa);
-  const tipos = tiposDelPrograma(programa);
-  const filtradas = materiasFiltradas(programa);
-  const chips = [
-    ["todas", "Todas"],
-    ...(tipos.has("obligatoria") ? [["obligatoria", "Obligatorias"]] : []),
-    ...(tipos.has("optativa") ? [["optativa", "Optativas"]] : []),
-  ].map(([valor, etiqueta]) => `
-    <button class="filtro" type="button" data-tipo-materia="${valor}" aria-pressed="${valor === tipoMapa}">
-      ${etiqueta}
-    </button>
-  `).join("");
+  prepararDatosMapa(programa);
+  const total = D.length;
 
   return `
     <section class="seccion seccion--mapa" data-instituto="${escaparHtml(programa.instituto)}">
@@ -411,45 +621,51 @@ function vistaMapa(programa) {
             </p>
             <h1>${escaparHtml(programa.nombre)}</h1>
             <p class="mapa__meta">
-              <span>${textoNiveles(programa.niveles.length)}</span>
+              <span>${textoNiveles(LV.length)}</span>
               <span>${textoMaterias(total)}</span>
             </p>
           </div>
           <a class="boton boton--fantasma" href="#/mapas">Volver a programas</a>
         </header>
 
-        <div class="mapa__herramientas">
-          <div class="buscador mapa__buscador" role="search">
-            <label class="campo__etiqueta" for="buscar-materia">Buscar materia</label>
-            <div class="campo">
-              <svg class="campo__icono" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="11" cy="11" r="7"></circle>
-                <path d="m20 20-3.5-3.5"></path>
-              </svg>
-              <input id="buscar-materia" type="search" name="buscar-materia" placeholder="Nombre de la materia" autocomplete="off" value="${escaparHtml(consultaMapa)}" data-buscar-materia>
+        <div class="mc-barra-controles">
+          <div class="ctl">
+            <div class="gd" id="gd">
+              <button type="button" id="gbtn">Calificaciones ▾</button>
+              <div class="gpan" id="gpan"></div>
             </div>
-          </div>
-
-          <div class="filtros mapa__filtros">
-            <p class="filtros__etiqueta" id="filtros-tipo">Tipo de materia</p>
-            <div class="filtros__lista" role="group" aria-labelledby="filtros-tipo">
-              ${chips}
-            </div>
+            <label><input type="checkbox" id="cnt" ${S.cnt ? "checked" : ""}> Contar “Cursando”</label>
+            <button type="button" id="rst">Reiniciar</button>
           </div>
         </div>
 
-        <p class="mapa__cuenta" data-cuenta-mapa aria-live="polite">${textoCuentaMapa(programa, filtradas.length)}</p>
+        <section class="stats" id="stats">
+          <div class="hd2" tabindex="0" id="hd2">📊 Resumen del avance ▾<i><b id="hbar"></b></i></div>
+          <div class="dd">
+            <div class="kpi"><small>Promedio general</small><b id="kavg">—</b> <span id="kw">Ponderado: —</span></div>
+            <div class="kpi"><small>Créditos</small><b id="kpct">0%</b> <span id="kcr"></span><div class="bar"><i id="kbar"></i></div></div>
+            <div class="kpi"><small>Materias</small><b id="kap">0</b> <span>aprobadas · <span id="ken">0</span> cursando · <span id="kav">0</span> disponibles</span></div>
+          </div>
+        </section>
 
-        <div class="mapa__columnas" data-mapa role="region" aria-label="Materias por nivel" tabindex="0" ${filtradas.length ? "" : "hidden"}>${filtradas.length ? columnasMapa(programa) : ""}</div>
-        <div data-mapa-vacio ${filtradas.length ? "hidden" : ""}>${filtradas.length ? "" : estadoVacioMapa()}</div>
+        <div class="tools">
+          <input id="q" placeholder="Buscar materia o clave…">
+          <button type="button" data-f="all" class="on">Todas</button>
+          <button type="button" data-f="available">Disponibles</button>
+          <button type="button" data-f="approved">Aprobadas</button>
+          <button type="button" data-f="enrolled">Cursando</button>
+          <button type="button" data-f="blocked">Bloqueadas</button>
+        </div>
+
+        <div class="fams" id="fams"></div>
+
+        <div class="map">
+          <div class="wrap" id="wrap">
+            <div class="lvls" id="lv"></div>
+            <svg class="wires" id="wires"></svg>
+          </div>
+        </div>
       </div>
-
-      <dialog class="dialogo" data-dialogo aria-labelledby="detalle-titulo">
-        <div class="dialogo__interior">
-          <button class="dialogo__cerrar" type="button" data-cerrar-dialogo aria-label="Cerrar detalle">×</button>
-          <div data-detalle-materia></div>
-        </div>
-      </dialog>
     </section>
   `;
 }
@@ -511,7 +727,7 @@ function resolverRuta(ruta) {
     return {
       titulo: programa ? programa.nombre : "Programa no encontrado",
       html: vistaMapa(programa),
-      programa,
+      esMapa: Boolean(programa),
     };
   }
 
@@ -543,13 +759,8 @@ function marcarNavegacion(ruta) {
 }
 
 function navegar() {
+  mapaEnVista = false;
   const ruta = rutaActual();
-  if (ruta !== rutaMapaActual) {
-    consultaMapa = "";
-    tipoMapa = "todas";
-    rutaMapaActual = ruta;
-  }
-
   const destino = resolverRuta(ruta);
 
   document.title = ruta === "/"
@@ -557,7 +768,12 @@ function navegar() {
     : `${destino.titulo} · UACJ`;
 
   vista.innerHTML = destino.html;
-  programaMapa = destino.programa ?? null;
+  if (destino.esMapa) {
+    mapaEnVista = true;
+    renderMapa();
+    famsUI();
+  }
+
   marcarNavegacion(ruta);
   vista.focus({ preventScroll: true });
   window.scrollTo({ top: 0, behavior: "auto" });
@@ -600,6 +816,7 @@ botonTema.addEventListener("click", () => {
   document.documentElement.dataset.tema = nuevo;
   localStorage.setItem(CLAVE_TEMA, nuevo);
   actualizarBotonTema();
+  if (mapaEnVista) wiresMapa(S.hv || S.pin);
 });
 
 if (!localStorage.getItem(CLAVE_TEMA)) {
@@ -615,70 +832,146 @@ enlaceSaltar.addEventListener("click", (evento) => {
   vista.focus();
 });
 
+vista.addEventListener("mouseover", (evento) => {
+  if (!mapaEnVista) return;
+  const c = evento.target.closest(".c");
+  const k = c ? c.dataset.c : null;
+  if (k !== S.hv) {
+    S.hv = k;
+    viewMapa();
+  }
+});
+
 vista.addEventListener("input", (evento) => {
-  if (evento.target.matches("[data-buscar]")) {
-    consulta = evento.target.value;
+  const t = evento.target;
+  if (t.matches("[data-buscar]")) {
+    consulta = t.value;
     actualizarDirectorio();
     return;
   }
 
-  if (evento.target.matches("[data-buscar-materia]")) {
-    consultaMapa = evento.target.value;
-    actualizarMapa();
+  if (!mapaEnVista) return;
+
+  if (t.dataset.gp) {
+    const v = parseFloat(t.value);
+    const c = t.dataset.gp;
+    if (Number.isNaN(v)) delete S.g[c];
+    else S.g[c] = Math.min(10, Math.max(0, v));
+    const ci = vista.querySelector(`[data-g="${CSS.escape(c)}"]`);
+    if (ci) ci.value = Number.isNaN(v) ? "" : String(S.g[c]);
+    saveMapa();
+    statsMapa();
+  } else if (t.id === "q") {
+    S.q = t.value;
+    filtMapa();
+  }
+});
+
+vista.addEventListener("change", (evento) => {
+  if (!mapaEnVista) return;
+  const t = evento.target;
+  if (t.dataset.st) {
+    S.st[t.dataset.st] = t.value;
+    if (t.value === "pending") delete S.st[t.dataset.st];
+    saveMapa();
+    renderMapa();
+  } else if (t.dataset.g) {
+    const v = parseFloat(t.value);
+    const c = t.dataset.g;
+    if (Number.isNaN(v)) delete S.g[c];
+    else {
+      S.g[c] = Math.min(10, Math.max(0, v));
+      S.st[c] = "approved";
+    }
+    saveMapa();
+    renderMapa();
+  } else if (t.id === "cnt") {
+    S.cnt = t.checked;
+    saveMapa();
+    renderMapa();
   }
 });
 
 vista.addEventListener("click", async (evento) => {
-  const filtro = evento.target.closest("[data-area]");
+  const t = evento.target;
+
+  const filtro = t.closest("[data-area]");
   if (filtro) {
     areaActiva = filtro.dataset.area;
     actualizarDirectorio();
     return;
   }
 
-  const filtroTipo = evento.target.closest("[data-tipo-materia]");
-  if (filtroTipo) {
-    tipoMapa = filtroTipo.dataset.tipoMateria;
-    actualizarMapa();
-    return;
-  }
-
-  if (evento.target.closest("[data-limpiar]")) {
+  if (t.closest("[data-limpiar]")) {
     limpiarFiltros();
     return;
   }
 
-  if (evento.target.closest("[data-limpiar-mapa]")) {
-    consultaMapa = "";
-    tipoMapa = "todas";
-    const entrada = vista.querySelector("[data-buscar-materia]");
-    if (entrada) entrada.value = "";
-    actualizarMapa();
-    entrada?.focus();
-    return;
-  }
-
-  const materia = evento.target.closest("[data-materia]");
-  if (materia) {
-    abrirDetalleMateria(materia.dataset.materia);
-    return;
-  }
-
-  if (evento.target.closest("[data-cerrar-dialogo]")) {
-    evento.target.closest("[data-dialogo]")?.close();
-    return;
-  }
-
-  const dialogo = evento.target.closest("[data-dialogo]");
-  if (dialogo && !evento.target.closest(".dialogo__interior")) {
-    dialogo.close();
-    return;
-  }
-
-  if (evento.target.closest("[data-reintentar]")) {
+  if (t.closest("[data-reintentar]")) {
     await leerCatalogo();
     navegar();
+    return;
   }
+
+  if (!mapaEnVista) return;
+
+  const gd = vista.querySelector("#gd");
+  if (gd && !t.closest("#gd")) gd.classList.remove("open");
+  if (t.id === "gbtn" && gd) {
+    gd.classList.toggle("open");
+    return;
+  }
+  if (t.closest("#hd2")) {
+    vista.querySelector("#stats")?.classList.toggle("open");
+    return;
+  }
+  if (t.dataset.sem) {
+    const s = Number(t.dataset.sem);
+    const L = D.filter((d) => d[3] === s);
+    const all = L.every((d) => stt(d[0]) === "approved");
+    L.forEach((d) => (all ? delete S.st[d[0]] : (S.st[d[0]] = "approved")));
+    saveMapa();
+    renderMapa();
+    return;
+  }
+  const fb = t.closest("[data-fam]");
+  if (fb) {
+    S.fam = S.fam === fb.dataset.fam ? null : fb.dataset.fam;
+    famsUI();
+    filtMapa();
+    return;
+  }
+  if (t.dataset.f) {
+    S.f = t.dataset.f;
+    vista.querySelectorAll("[data-f]").forEach((b) => b.classList.toggle("on", b === t));
+    filtMapa();
+    return;
+  }
+  if (t.id === "rst") {
+    if (t.dataset.arm) {
+      S.st = {};
+      S.g = {};
+      S.pin = null;
+      saveMapa();
+      t.textContent = "Reiniciar";
+      delete t.dataset.arm;
+      renderMapa();
+      return;
+    }
+    t.dataset.arm = "1";
+    t.textContent = "¿Seguro? Toca otra vez";
+    return;
+  }
+  const f = t.closest(".face");
+  if (f) {
+    const c = f.parentNode.dataset.c;
+    S.pin = S.pin === c ? null : c;
+    viewMapa();
+  }
+});
+
+window.addEventListener("resize", () => {
+  if (mapaEnVista) wiresMapa(S.hv || S.pin);
 });
 
 window.addEventListener("hashchange", navegar);
@@ -692,3 +985,9 @@ if (enlaceHorario) enlaceHorario.hidden = config.horario !== true;
 if (!location.hash) history.replaceState(null, "", "#/");
 actualizarBotonTema();
 navegar();
+
+document.fonts?.load('20px "Material Symbols Outlined"', "calculate")
+  .then((f) => {
+    if (f.length) document.body.classList.add("icf");
+  })
+  .catch(() => {});
